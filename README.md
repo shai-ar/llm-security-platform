@@ -6,3 +6,7 @@ AI-assisted synthetic reference for excessive agency and untrusted model tool pr
 Model output is data, never authority. Trusted identity and record permissions are supplied upstream. A read-only adapter receives only authorized identifiers. Alternatives include capability tokens, centralized ABAC, sandboxed execution, human approvals and atomic persistent budgets. The local budget is not concurrency-safe; prompt injection detection, live model evaluations, output filtering and remote MCP security remain separate work. No production deployment or OWASP certification claimed.
 
 [Policy](guard.py) | [Tests](test_guard.py) | [CI](.github/workflows/ci.yml)
+
+## Rights and responsible contributions
+
+[Rights notice](NOTICE.md) · [Security policy](SECURITY.md) · [Contribution policy](CONTRIBUTING.md).
