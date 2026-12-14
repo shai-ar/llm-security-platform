@@ -24,3 +24,7 @@ Related release evidence design: [DevSecOps platform](https://github.com/shai-ar
 ## Credential management
 
 See the [vault-first credential policy](docs/credential-management.md). This policy does not establish that a vault or federation has been provisioned.
+
+## Tenant-scoped data access
+
+[SQLite adapter](tenant_store.py) and [tests](test_tenant_store.py) connect the existing authorization and atomic budget to parameterized SQL with a composite tenant/record key. Only the record identifier comes from the request; identity, database connection, budget and executor are trusted inputs. The fixture loader uses an explicit transaction and rolls back on failure. Run `python -m unittest -v test_tenant_store` and `python -m unittest discover -v`. Six tests cover isolation, parameter binding, malformed requests, denied access, rollback and nested transactions. SQLite requires no external service; PostgreSQL row-level security is an alternative for distributed applications. Stable trusted snapshots and connection ownership are caller requirements. HTTP authentication, audit telemetry, production migrations and distributed budgets are outside scope. Rollback: revert this additive adapter and tests; no existing API or schema migration is required. Relevant control evidence: OWASP access control/injection, ISO 27001 A.8.29 and NIST AI RMF Measure; not certification or conformity.
