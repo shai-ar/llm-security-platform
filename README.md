@@ -24,3 +24,7 @@ Related release evidence design: [DevSecOps platform](https://github.com/shai-ar
 ## Credential management
 
 See the [vault-first credential policy](docs/credential-management.md). This policy does not establish that a vault or federation has been provisioned.
+
+## Indirect prompt-injection regression fixtures
+
+Run `python -m unittest -v test_indirect_injection`. Synthetic reader output contains instruction-like text; explicitly constructed follow-up proposals attempt cross-tenant access, unauthorized records, shell execution, forged approval and budget reset. The trusted identity and shared budget remain outside the output. These tests exercise deterministic policy enforcement, not model susceptibility, injection detection or a live agent loop. The adapter returns untrusted text unchanged; downstream consumers must treat it as data. Rollback: revert the fixture increment without changing the authorization boundary.
