@@ -11,9 +11,9 @@ Model output is data, never authority. Trusted identity and record permissions a
 
 [Atomic budget](atomic_budget.py) | [Regression tests](test_atomic_budget.py)
 
-Use execute_budgeted with a single trusted AtomicBudget instance shared across requests. Authorization precedes atomic reservation; denied requests do not consume capacity, and adapter failures do not refund it. The original execute interface remains unchanged. Inputs must be stable snapshots; malformed trusted identity handling and distributed persistence remain separate work.
+Use execute_budgeted with a single trusted AtomicBudget instance shared across requests. Authorization precedes atomic reservation; denied requests do not consume capacity, and adapter failures do not refund it. The original execute interface remains unchanged. Inputs must be stable snapshots; malformed trusted identities are rejected before reservation; distributed persistence remains separate work.
 
-Run `python -m unittest test_atomic_budget -v` (Python 3.11+). The four regression cases cover 16 concurrent requests sharing three allowances, invalid limits, denied requests and adapter failures. Remote CI and maintainer review are required before treating this increment as verified. No deployment.
+Run `python -m unittest test_atomic_budget -v` (Python 3.11+). The four regression cases cover 16 concurrent requests sharing three allowances, invalid limits, denied requests and adapter failures. Run `python -m unittest discover -v` for the combined authorization and budget suite, including malformed identities, concurrent mixed requests and adapter failure. Remote CI and maintainer review remain required. No deployment.
 
 Related release evidence design: [DevSecOps platform](https://github.com/shai-ar/devsecops-platform).
 
