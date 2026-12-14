@@ -20,3 +20,7 @@ Related release evidence design: [DevSecOps platform](https://github.com/shai-ar
 ## Rights and responsible contributions
 
 [Rights notice](NOTICE.md) · [Security policy](SECURITY.md) · [Contribution policy](CONTRIBUTING.md).
+
+## Credential management
+
+See the [vault-first credential policy](docs/credential-management.md). This policy does not establish that a vault or federation has been provisioned.
