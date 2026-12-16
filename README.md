@@ -1,5 +1,7 @@
 # LLM Security Platform
 
+Part of the [Engineering Portfolio](https://github.com/shai-ar/engineering-portfolio). Explore the [engineering lessons](https://github.com/shai-ar/engineering-portfolio/tree/main/lessons) and [related learning material](https://github.com/shai-ar/engineering-portfolio/blob/main/lessons/approvals/README.md). This repository retains its specialist reference implementation and tests; the portfolio provides the shared learning path.
+
 Synthetic reference implementation for excessive agency and untrusted model tool proposals. A deterministic policy outside the model restricts tool, tenant, record and remaining call budget. Run `python -m unittest discover -v` with Python 3.11+. CI runs Bandit static analysis.
 
 ## Design and alternatives
