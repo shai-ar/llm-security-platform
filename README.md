@@ -28,3 +28,7 @@ See the [vault-first credential policy](docs/credential-management.md). This pol
 ## Indirect prompt-injection regression fixtures
 
 Run `python -m unittest -v test_indirect_injection`. Synthetic reader output contains instruction-like text; explicitly constructed follow-up proposals attempt cross-tenant access, unauthorized records, shell execution, forged approval and budget reset. The trusted identity and shared budget remain outside the output. These tests exercise deterministic policy enforcement, not model susceptibility, injection detection or a live agent loop. The adapter returns untrusted text unchanged; downstream consumers must treat it as data. Rollback: revert the fixture increment without changing the authorization boundary.
+
+## Stable execution snapshot reference
+
+[snapshot.py](snapshot.py) captures validated authorization inputs and execution identifiers before reserving shared capacity. Run `python -m unittest -v test_snapshot` and `python -m unittest discover -v`. Tests cover post-capture mutation, denial, malformed identity, exhaustion and adapter failure. Caller synchronization during capture is required; revocation, hostile in-process code and distributed budgets are outside scope. Copying permissions costs linear time and memory; immutable upstream identities are an alternative. No deployment. Rollback: revert this additive increment.
