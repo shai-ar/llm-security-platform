@@ -27,7 +27,7 @@ See the [vault-first credential policy](docs/credential-management.md). This pol
 
 ## Indirect prompt-injection regression fixtures
 
-Run `python -m unittest -v test_indirect_injection`. Synthetic reader output contains instruction-like text; explicitly constructed follow-up proposals attempt cross-tenant access, unauthorized records, shell execution, forged approval and budget reset. The trusted identity and shared budget remain outside the output. These tests exercise deterministic policy enforcement, not model susceptibility, injection detection or a live agent loop. The adapter returns untrusted text unchanged; downstream consumers must treat it as data. Rollback: revert the fixture increment without changing the authorization boundary.
+Run `python -m unittest -v test_indirect_injection`. Synthetic reader output contains instruction-like text; explicitly constructed follow-up proposals attempt cross-tenant access, unauthorized records, shell execution, forged approval and budget reset. The trusted identity and shared budget remain outside the output. These tests exercise deterministic policy enforcement, not model susceptibility or injection detection; the bounded scripted loop below now exercises feedback across successive tool proposals. The adapter returns untrusted text unchanged; downstream consumers must treat it as data. Rollback: revert the fixture increment without changing the authorization boundary.
 
 ## Tenant-scoped data access
 
@@ -40,3 +40,16 @@ Run `python -m unittest -v test_indirect_injection`. Synthetic reader output con
 ## Combined authorization and data access
 
 Pass `execute_snapshot` to `read_record` to bind the authorized tenant and record before reserving capacity. Run `python -m unittest -v test_combined` and `python -m unittest discover -v`. Three synthetic cases cover post-capture identity mutation, cross-tenant record absence and exhaustion, and denial without capacity consumption. Caller synchronization and connection ownership remain required. See [integration evidence](https://github.com/shai-ar/llm-security-platform/issues/3#issuecomment-7776377856). Hosted regression, four-module Bandit and secret audit are required before review. No deployment. Rollback: revert the combined increment through review, preserving the existing policy and budget controls.
+
+## Bounded scripted agent loop
+
+[Agent loop](agent_loop.py) and [integration/evaluation fixtures](test_agent_loop.py) compose the shared atomic budget, stable authorization snapshot and tenant-scoped SQLite adapter. The local proposer receives the previous observation (including untrusted authorized record text); it cannot supply trusted identity, tool registry or budget. The full proposed tenant/tool/record is checked before reservation, including malformed and instruction-like follow-ups. A bounded 1–16 proposal loop stops on completion, step exhaustion, proposer error or adapter failure; denied proposals do not spend capacity, a reserved failed adapter is not refunded, and audit events record only step/outcome. Run:
+
+```sh
+python -m unittest -v test_agent_loop
+python -m unittest discover -v
+```
+
+Ten deterministic cases exercise real in-memory SQLite reads, actual feedback from an injection-like record, cross-tenant and unsupported tool denials, forged approval and malformed input, budget reset/exhaustion, post-capture identity mutation, missing records, redacted failure and step bounds. The legacy adapter still accepts a record-only request; the new adapter accepts the full untrusted proposal and delegates to the same parameterized SQL query and snapshot authorization. Existing SAST targets are preserved and the agent loop is added to the gate.
+
+This is a credential-free scripted policy evaluation, not a live-model robustness score or injection detector. The trusted local callback, database connection, initial identity capture and process isolation remain caller responsibilities; step bounds do not limit callback wall time. A live model runner needs a separately approved model, versioned dataset, reproducible sampling parameters, allowed network/cost scope, timeout/cancellation and a comparison rubric. Distributed budgets, revocation and production deployment remain outside this reference. Rollback: revert the new loop, full-proposal adapter, tests, CI target and this section together; preserve existing authorization and budget behavior.

@@ -12,10 +12,25 @@ def read_record(db, identity, request, budget, execute_budgeted):
     if type(identity) is not dict or type(identity.get('tenant')) is not str:
         raise PermissionError('invalid identity')
     proposal = dict(tool='records.read', tenant=identity['tenant'], record=request['record'])
+    return _execute_read(db, identity, proposal, budget, execute_budgeted)
+
+
+def _execute_read(db, identity, proposal, budget, executor):
     def reader(tenant, record):
         row = db.execute('SELECT body FROM records WHERE tenant = ? AND id = ?', (tenant, record)).fetchone()
         return None if row is None else row[0]
-    return execute_budgeted(identity, proposal, budget, reader)
+    return executor(identity, proposal, budget, reader)
+
+
+def read_proposal(db, identity, proposal, budget, executor):
+    """Adapter for an untrusted full tool proposal; preserve tenant and tool."""
+    if (type(proposal) is not dict or set(proposal) != {'tool', 'tenant', 'record'}
+            or any(type(value) is not str for value in proposal.values())
+            or not 1 <= len(proposal['record']) <= 128):
+        raise PermissionError('invalid proposal')
+    # The caller supplies the trusted executor and stable identity; never
+    # substitute tenant/tool fields, and use the exact same parameterized read.
+    return _execute_read(db, identity, proposal, budget, executor)
 
 
 def seed_batch(db, rows):
