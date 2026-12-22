@@ -37,6 +37,12 @@ class SQLiteBudget:
                   PRIMARY KEY(tenant_id,budget_id,idempotency_key),
                   FOREIGN KEY(tenant_id,budget_id) REFERENCES budgets(tenant_id,budget_id));
             """)
+            # Upgrade databases created by the reservation-only reference.
+            columns = {row[1] for row in db.execute("PRAGMA table_info(reservations)")}
+            if "status" not in columns:
+                db.execute("ALTER TABLE reservations ADD COLUMN status TEXT NOT NULL DEFAULT 'reserved' CHECK(status IN ('reserved','settled','released'))")
+            if "actual_cost_micros" not in columns:
+                db.execute("ALTER TABLE reservations ADD COLUMN actual_cost_micros INTEGER CHECK(actual_cost_micros IS NULL OR actual_cost_micros >= 0)")
 
     def _connect(self):
         db = sqlite3.connect(self.path, timeout=self.timeout, isolation_level=None)
