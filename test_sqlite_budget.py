@@ -66,6 +66,46 @@ class SQLiteBudgetTests(unittest.TestCase):
         reopened = SQLiteBudget(self.path)
         self.assertEqual(reopened.usage("tenant-a", "eval-1")["reserved_cost_micros"], 7)
 
+    def test_settlement_adjusts_estimate_and_is_idempotent(self):
+        self.budget.reserve("tenant-a", "eval-1", "settle", 20)
+        self.assertTrue(self.budget.settle("tenant-a", "eval-1", "settle", 12))
+        self.assertFalse(self.budget.settle("tenant-a", "eval-1", "settle", 12))
+        self.assertEqual(self.budget.reservation("tenant-a", "eval-1", "settle")["status"], "settled")
+        self.assertEqual(self.budget.usage("tenant-a", "eval-1")["reserved_cost_micros"], 12)
+        with self.assertRaises(BudgetError):
+            self.budget.settle("tenant-a", "eval-1", "settle", 13)
+
+    def test_over_cap_settlement_rolls_back_and_can_be_reconciled(self):
+        self.budget.reserve("tenant-a", "eval-1", "over", 20)
+        self.budget.reserve("tenant-a", "eval-1", "other", 75)
+        with self.assertRaises(BudgetExceeded):
+            self.budget.settle("tenant-a", "eval-1", "over", 30)
+        self.assertEqual(self.budget.reservation("tenant-a", "eval-1", "over")["status"], "reserved")
+        self.budget.release("tenant-a", "eval-1", "other")
+        self.assertTrue(self.budget.settle("tenant-a", "eval-1", "over", 30))
+
+    def test_release_refunds_once_and_cannot_be_reused(self):
+        self.budget.reserve("tenant-a", "eval-1", "cancel", 40)
+        self.assertTrue(self.budget.release("tenant-a", "eval-1", "cancel"))
+        self.assertFalse(self.budget.release("tenant-a", "eval-1", "cancel"))
+        self.assertEqual(self.budget.usage("tenant-a", "eval-1")["reserved_requests"], 0)
+        with self.assertRaises(BudgetError):
+            self.budget.reserve("tenant-a", "eval-1", "cancel", 40)
+
+    def test_settled_reservation_cannot_be_released(self):
+        self.budget.reserve("tenant-a", "eval-1", "done", 10)
+        self.budget.settle("tenant-a", "eval-1", "done", 8)
+        with self.assertRaises(BudgetError):
+            self.budget.release("tenant-a", "eval-1", "done")
+
+    def test_unknown_reservation_and_invalid_settlement_rejected(self):
+        with self.assertRaises(BudgetError):
+            self.budget.settle("tenant-a", "eval-1", "missing", 0)
+        self.budget.reserve("tenant-a", "eval-1", "bad", 10)
+        for value in (True, -1, 1.5, "1"):
+            with self.subTest(value=value), self.assertRaises(BudgetError):
+                self.budget.settle("tenant-a", "eval-1", "bad", value)
+
 
 if __name__ == "__main__":
     unittest.main()
