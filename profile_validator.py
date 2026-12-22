@@ -81,8 +81,9 @@ def validate_profile(profile, allowed_destinations=()):
     model = parts["model"]
     for field in ("provider", "modelId", "version"):
         _text(model[field], f"spec.model.{field}")
-    if model["version"].lower() in _FORBIDDEN_VERSIONS or any(
-        marker in model["version"] for marker in ("*", "latest", "current")
+    version = model["version"].lower()
+    if version in _FORBIDDEN_VERSIONS or any(
+        marker in version for marker in ("*", "latest", "current")
     ):
         raise ProfileError("spec.model.version must be an immutable pinned revision")
 
@@ -112,8 +113,8 @@ def validate_profile(profile, allowed_destinations=()):
     if not isinstance(amount, str) or not _AMOUNT.fullmatch(amount):
         raise ProfileError("maxCost must be a non-negative decimal string with at most 6 places")
     try:
-        if not Decimal(amount).is_finite():
-            raise ProfileError("maxCost must be finite")
+        if not Decimal(amount).is_finite() or Decimal(amount) <= 0:
+            raise ProfileError("maxCost must be finite and greater than zero")
     except InvalidOperation as exc:
         raise ProfileError("maxCost is not a valid decimal") from exc
     if not _CURRENCY.fullmatch(limits["currency"] if isinstance(limits["currency"], str) else ""):
