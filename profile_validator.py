@@ -158,5 +158,5 @@ def validate_profile(profile, allowed_destinations=()):
 def load_profile(path, allowed_destinations=()):
     """Load JSON and validate it; YAML parsing is intentionally not implicit."""
     with open(path, encoding="utf-8") as handle:
-        profile = json.load(handle, parse_float=Decimal)
+        profile = json.load(handle)
     return validate_profile(profile, allowed_destinations)
