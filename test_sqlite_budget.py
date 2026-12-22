@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -105,6 +106,30 @@ class SQLiteBudgetTests(unittest.TestCase):
         for value in (True, -1, 1.5, "1"):
             with self.subTest(value=value), self.assertRaises(BudgetError):
                 self.budget.settle("tenant-a", "eval-1", "bad", value)
+
+    def test_existing_reservation_schema_is_migrated(self):
+        legacy = os.path.join(self.temp.name, "legacy.db")
+        db = sqlite3.connect(legacy)
+        db.executescript("""
+            CREATE TABLE budgets (
+              tenant_id TEXT NOT NULL, budget_id TEXT NOT NULL,
+              max_requests INTEGER NOT NULL, max_cost_micros INTEGER NOT NULL,
+              reserved_requests INTEGER NOT NULL DEFAULT 0,
+              reserved_cost_micros INTEGER NOT NULL DEFAULT 0,
+              PRIMARY KEY(tenant_id,budget_id));
+            CREATE TABLE reservations (
+              tenant_id TEXT NOT NULL, budget_id TEXT NOT NULL,
+              idempotency_key TEXT NOT NULL, cost_micros INTEGER NOT NULL,
+              PRIMARY KEY(tenant_id,budget_id,idempotency_key));
+            INSERT INTO budgets VALUES('tenant-a','eval-legacy',2,100,1,20);
+            INSERT INTO reservations VALUES('tenant-a','eval-legacy','prior',20);
+        """)
+        db.commit()
+        db.close()
+        upgraded = SQLiteBudget(legacy)
+        self.assertEqual(upgraded.reservation("tenant-a", "eval-legacy", "prior")["status"], "reserved")
+        self.assertTrue(upgraded.settle("tenant-a", "eval-legacy", "prior", 15))
+        self.assertEqual(upgraded.usage("tenant-a", "eval-legacy")["reserved_cost_micros"], 15)
 
 
 if __name__ == "__main__":
