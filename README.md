@@ -9,6 +9,10 @@ Model output is data, never authority. Trusted identity and record permissions a
 
 [Policy](guard.py) | [Tests](test_guard.py) | [CI](.github/workflows/ci.yml)
 
+## Portable enterprise deployment architecture
+
+The [portable platform architecture](docs/portable-platform-architecture.md) defines the proposed Kubernetes, cloud/hybrid, model-adapter, enterprise evaluation-profile and GitHub Pages boundaries. It is an architecture baseline, not a deployed service or implemented adapter. The current budget remains process-local and the current evaluation loop remains scripted; distributed budgets, live-model evaluation and production deployment require separate implementation and validation.
+
 ## Process-local concurrent budget reference
 
 [Atomic budget](atomic_budget.py) | [Regression tests](test_atomic_budget.py)
