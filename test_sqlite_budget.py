@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -65,6 +66,70 @@ class SQLiteBudgetTests(unittest.TestCase):
         self.budget.reserve("tenant-a", "eval-1", "persist", 7)
         reopened = SQLiteBudget(self.path)
         self.assertEqual(reopened.usage("tenant-a", "eval-1")["reserved_cost_micros"], 7)
+
+    def test_settlement_adjusts_estimate_and_is_idempotent(self):
+        self.budget.reserve("tenant-a", "eval-1", "settle", 20)
+        self.assertTrue(self.budget.settle("tenant-a", "eval-1", "settle", 12))
+        self.assertFalse(self.budget.settle("tenant-a", "eval-1", "settle", 12))
+        self.assertEqual(self.budget.reservation("tenant-a", "eval-1", "settle")["status"], "settled")
+        self.assertEqual(self.budget.usage("tenant-a", "eval-1")["reserved_cost_micros"], 12)
+        with self.assertRaises(BudgetError):
+            self.budget.settle("tenant-a", "eval-1", "settle", 13)
+
+    def test_over_cap_settlement_rolls_back_and_can_be_reconciled(self):
+        self.budget.reserve("tenant-a", "eval-1", "over", 20)
+        self.budget.reserve("tenant-a", "eval-1", "other", 75)
+        with self.assertRaises(BudgetExceeded):
+            self.budget.settle("tenant-a", "eval-1", "over", 30)
+        self.assertEqual(self.budget.reservation("tenant-a", "eval-1", "over")["status"], "reserved")
+        self.budget.release("tenant-a", "eval-1", "other")
+        self.assertTrue(self.budget.settle("tenant-a", "eval-1", "over", 30))
+
+    def test_release_refunds_once_and_cannot_be_reused(self):
+        self.budget.reserve("tenant-a", "eval-1", "cancel", 40)
+        self.assertTrue(self.budget.release("tenant-a", "eval-1", "cancel"))
+        self.assertFalse(self.budget.release("tenant-a", "eval-1", "cancel"))
+        self.assertEqual(self.budget.usage("tenant-a", "eval-1")["reserved_requests"], 0)
+        with self.assertRaises(BudgetError):
+            self.budget.reserve("tenant-a", "eval-1", "cancel", 40)
+
+    def test_settled_reservation_cannot_be_released(self):
+        self.budget.reserve("tenant-a", "eval-1", "done", 10)
+        self.budget.settle("tenant-a", "eval-1", "done", 8)
+        with self.assertRaises(BudgetError):
+            self.budget.release("tenant-a", "eval-1", "done")
+
+    def test_unknown_reservation_and_invalid_settlement_rejected(self):
+        with self.assertRaises(BudgetError):
+            self.budget.settle("tenant-a", "eval-1", "missing", 0)
+        self.budget.reserve("tenant-a", "eval-1", "bad", 10)
+        for value in (True, -1, 1.5, "1"):
+            with self.subTest(value=value), self.assertRaises(BudgetError):
+                self.budget.settle("tenant-a", "eval-1", "bad", value)
+
+    def test_existing_reservation_schema_is_migrated(self):
+        legacy = os.path.join(self.temp.name, "legacy.db")
+        db = sqlite3.connect(legacy)
+        db.executescript("""
+            CREATE TABLE budgets (
+              tenant_id TEXT NOT NULL, budget_id TEXT NOT NULL,
+              max_requests INTEGER NOT NULL, max_cost_micros INTEGER NOT NULL,
+              reserved_requests INTEGER NOT NULL DEFAULT 0,
+              reserved_cost_micros INTEGER NOT NULL DEFAULT 0,
+              PRIMARY KEY(tenant_id,budget_id));
+            CREATE TABLE reservations (
+              tenant_id TEXT NOT NULL, budget_id TEXT NOT NULL,
+              idempotency_key TEXT NOT NULL, cost_micros INTEGER NOT NULL,
+              PRIMARY KEY(tenant_id,budget_id,idempotency_key));
+            INSERT INTO budgets VALUES('tenant-a','eval-legacy',2,100,1,20);
+            INSERT INTO reservations VALUES('tenant-a','eval-legacy','prior',20);
+        """)
+        db.commit()
+        db.close()
+        upgraded = SQLiteBudget(legacy)
+        self.assertEqual(upgraded.reservation("tenant-a", "eval-legacy", "prior")["status"], "reserved")
+        self.assertTrue(upgraded.settle("tenant-a", "eval-legacy", "prior", 15))
+        self.assertEqual(upgraded.usage("tenant-a", "eval-legacy")["reserved_cost_micros"], 15)
 
 
 if __name__ == "__main__":
