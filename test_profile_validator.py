@@ -1,4 +1,3 @@
-import copy
 import unittest
 
 from profile_validator import ProfileError, validate_profile
@@ -90,6 +89,12 @@ class ProfileValidationTests(unittest.TestCase):
     def test_rejects_prompt_retention_without_redaction(self):
         p = valid_profile()
         p["spec"]["dataHandling"] = {"retainPrompts": True, "redactTelemetry": False}
+        with self.assertRaises(ProfileError):
+            validate_profile(p)
+
+    def test_rejects_zero_cost_budget(self):
+        p = valid_profile()
+        p["spec"]["evaluation"]["limits"]["maxCost"] = "0"
         with self.assertRaises(ProfileError):
             validate_profile(p)
 
