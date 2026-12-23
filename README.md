@@ -9,10 +9,6 @@ Model output is data, never authority. Trusted identity and record permissions a
 
 [Policy](guard.py) | [Tests](test_guard.py) | [CI](.github/workflows/ci.yml)
 
-## Portable enterprise deployment architecture
-
-The [portable platform architecture](docs/portable-platform-architecture.md) defines the proposed Kubernetes, cloud/hybrid, model-adapter, enterprise evaluation-profile and GitHub Pages boundaries. It is an architecture baseline, not a deployed service or implemented adapter. The current budget remains process-local and the current evaluation loop remains scripted; distributed budgets, live-model evaluation and production deployment require separate implementation and validation.
-
 ## Process-local concurrent budget reference
 
 [Atomic budget](atomic_budget.py) | [Regression tests](test_atomic_budget.py)
@@ -59,3 +55,14 @@ python -m unittest discover -v
 Ten deterministic cases exercise real in-memory SQLite reads, actual feedback from an injection-like record, cross-tenant and unsupported tool denials, forged approval and malformed input, budget reset/exhaustion, post-capture identity mutation, missing records, redacted failure and step bounds. The legacy adapter still accepts a record-only request; the new adapter accepts the full untrusted proposal and delegates to the same parameterized SQL query and snapshot authorization. Existing SAST targets are preserved and the agent loop is added to the gate.
 
 This is a credential-free scripted policy evaluation, not a live-model robustness score or injection detector. The trusted local callback, database connection, initial identity capture and process isolation remain caller responsibilities; step bounds do not limit callback wall time. A live model runner needs a separately approved model, versioned dataset, reproducible sampling parameters, allowed network/cost scope, timeout/cancellation and a comparison rubric. Distributed budgets, revocation and production deployment remain outside this reference. Rollback: revert the new loop, full-proposal adapter, tests, CI target and this section together; preserve existing authorization and budget behavior.
+
+## Versioned enterprise evaluation profiles
+
+The v1alpha1 contract is defined in [JSON Schema](profiles/evaluation-profile-v1alpha1.schema.json) and enforced by the dependency-free [Python validator](profile_validator.py). Validate parsed JSON with `validate_profile(profile, allowed_destinations)`; the destination allowlist must come from trusted deployment policy, never from the profile. An empty trusted allowlist permits only deny-by-default profiles with no destinations.
+
+Run `python -m unittest -v test_profile_validator` and `python -m unittest discover -v`. The tests cover required/pinned model identity, strict unknown-field rejection, integer and decimal budget boundaries, fail-closed enforcement, prompt-retention/redaction constraints and trusted egress allowlists. JSON is the executable interchange format for this increment; YAML examples in the architecture document remain illustrative until a separately reviewed YAML parser and equivalent validation are added.
+
+The validator is a local contract check, not an enforcement point or distributed budget authority. Callers must obtain identity, destination approvals, secrets and budget reservations from trusted runtime services. It does not invoke a model or network, and it does not establish cloud/Kubernetes readiness. Rollback: revert this additive schema, validator, tests, CI target and README section together.
+
+## Portable enterprise deployment architecture
+The [portable platform architecture](docs/portable-platform-architecture.md) defines the proposed Kubernetes, cloud/hybrid, model-adapter, enterprise evaluation-profile and GitHub Pages boundaries. It is an architecture baseline, not a deployed service or implemented adapter. The current budget remains process-local and the current evaluation loop remains scripted; distributed budgets, live-model evaluation and production deployment require separate implementation and validation.
