@@ -62,6 +62,24 @@ class SQLiteBudgetTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(BudgetError):
                 self.budget.reserve("tenant-a", "eval-1", "bad" + str(value), value)
 
+    def test_rejects_sqlite_integer_overflow(self):
+        too_large = SQLiteBudget.MAX_SQLITE_INTEGER + 1
+        for operation in (
+            lambda: self.budget.create_budget("tenant-b", "huge", too_large, 1),
+            lambda: self.budget.create_budget("tenant-b", "huge-cost", 1, too_large),
+            lambda: self.budget.reserve("tenant-a", "eval-1", "huge", too_large),
+            lambda: self.budget.settle("tenant-a", "eval-1", "missing", too_large),
+        ):
+            with self.subTest(operation=operation), self.assertRaises(BudgetError):
+                operation()
+
+    def test_rejects_non_finite_timeout_and_nul_path(self):
+        for timeout in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(timeout=timeout), self.assertRaises(BudgetError):
+                SQLiteBudget(self.path, timeout=timeout)
+        with self.assertRaises(BudgetError):
+            SQLiteBudget("bad\\x00path")
+
     def test_persistence_after_reopen(self):
         self.budget.reserve("tenant-a", "eval-1", "persist", 7)
         reopened = SQLiteBudget(self.path)
