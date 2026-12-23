@@ -60,8 +60,10 @@ class SQLiteBudget:
 
     @staticmethod
     def _amount(value, name, allow_zero=False):
-        if isinstance(value, bool) or not isinstance(value, int) or value < (0 if allow_zero else 1):
-            raise BudgetError(f"{name} must be a {'non-negative' if allow_zero else 'positive'} integer")
+        if (isinstance(value, bool) or not isinstance(value, int)
+                or value < (0 if allow_zero else 1)
+                or value > SQLiteBudget.MAX_SQLITE_INTEGER):
+            raise BudgetError(f"{name} must be a SQLite-safe integer")
 
     def create_budget(self, tenant_id, budget_id, max_requests, max_cost_micros):
         self._id(tenant_id, "tenant_id"); self._id(budget_id, "budget_id")
