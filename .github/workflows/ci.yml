@@ -15,11 +15,5 @@ jobs:
           python-version: '3.12'
       - run: python3 -m unittest discover -v
       - run: python3 -m pip install bandit==1.8.6
-      - name: Run Bandit on available platform modules
-        run: |
-          targets=(guard.py atomic_budget.py tenant_store.py snapshot.py agent_loop.py sqlite_budget.py)
-          if [[ -f profile_validator.py ]]; then
-            targets+=(profile_validator.py)
-          fi
-          python3 -m bandit "${targets[@]}" -ll -f json -o /tmp/bandit.json
+      - run: python3 -m bandit guard.py atomic_budget.py tenant_store.py snapshot.py agent_loop.py profile_validator.py sqlite_budget.py -ll -f json -o /tmp/bandit.json
       - run: python3 -c 'import json,sys; sys.exit(bool(json.load(open("/tmp/bandit.json"))["errors"]))'
