@@ -78,7 +78,7 @@ class SQLiteBudgetTests(unittest.TestCase):
             with self.subTest(timeout=timeout), self.assertRaises(BudgetError):
                 SQLiteBudget(self.path, timeout=timeout)
         with self.assertRaises(BudgetError):
-            SQLiteBudget("bad\\x00path")
+            SQLiteBudget("bad\x00path")
 
     def test_persistence_after_reopen(self):
         self.budget.reserve("tenant-a", "eval-1", "persist", 7)
