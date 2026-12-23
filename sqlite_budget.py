@@ -1,4 +1,5 @@
 """Single-host SQLite reservation ledger; not a distributed budget authority."""
+import math
 import sqlite3
 from contextlib import closing
 
@@ -12,11 +13,14 @@ class BudgetExceeded(BudgetError):
 
 
 class SQLiteBudget:
+    MAX_SQLITE_INTEGER = (1 << 63) - 1
+
     def __init__(self, path, timeout=5.0):
-        if not isinstance(path, str) or not path:
-            raise BudgetError("database path must be a non-empty string")
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
-            raise BudgetError("timeout must be positive")
+        if not isinstance(path, str) or not path or "\x00" in path:
+            raise BudgetError("database path must be a non-empty path without NUL")
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or not math.isfinite(timeout) or timeout <= 0):
+            raise BudgetError("timeout must be finite and positive")
         self.path, self.timeout = path, float(timeout)
         with closing(self._connect()) as db:
             db.execute("PRAGMA journal_mode=WAL")
