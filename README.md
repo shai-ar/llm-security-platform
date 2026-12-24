@@ -73,3 +73,12 @@ This reference uses SQLite `BEGIN IMMEDIATE`, WAL mode, parameterized SQL, forei
 ## Portable enterprise deployment architecture
 
 The [portable platform architecture](docs/portable-platform-architecture.md) defines the proposed Kubernetes, cloud/hybrid, model-adapter, enterprise evaluation-profile and GitHub Pages boundaries. It is an architecture baseline, not a deployed service or implemented adapter. The current budget is a single-host SQLite reference and the current evaluation loop is scripted; distributed budgets, live-model evaluation and production deployment require separate implementation and validation.
+
+
+## Provider usage reconciliation
+
+[Provider reconciliation adapter](provider_reconciliation.py) binds one provider-scoped event identity to one existing budget reservation in the same SQLite transaction. Re-delivery of the same event and payload is idempotent; reuse of an event ID with a changed payload, or a second event for an already-settled reservation, is rejected. An over-cap actual charge rolls back both the event record and settlement so an operator can reconcile the discrepancy before retrying.
+
+Run `python -m unittest -v test_provider_reconciliation` and `python -m unittest discover -v`. The seven focused cases include eight concurrent SQLite connections delivering the same event: exactly one settlement succeeds and the other seven are no-ops. The CI Bandit target includes the adapter; regression/security and secret-audit workflows validate the merged implementation.
+
+This is a credential-free, single-host SQLite reference. The caller must authenticate provider webhooks, derive tenant identity from trusted workload context, and convert provider charges to the documented integer-micros scale. It does not implement provider API access, signature verification, currency conversion, distributed processing or production deployment. Rollback: revert the adapter, tests, SAST target and this section together; preserve the existing reservation/settlement implementation.
