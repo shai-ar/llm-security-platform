@@ -28,7 +28,7 @@ Trust flows from authenticated workload identity and versioned policy toward con
 
 ## Declarative enterprise profile
 
-The following YAML is an **illustrative design sketch**, not a validated schema or currently accepted runtime input. A future implementation must publish a JSON Schema, versioning rules, semantic validation and compatibility tests before treating profiles as executable.
+The repository now publishes an executable v1alpha1 JSON profile contract in [the JSON Schema](../profiles/evaluation-profile-v1alpha1.schema.json), enforced by the dependency-free [Python validator](../profile_validator.py). This YAML is an **illustrative design sketch only**: it is not accepted runtime input, and the JSON Schema does not define a YAML parser or establish semantic equivalence for this sketch. Treat YAML as design notation until a separately versioned parser and equivalent negative/compatibility tests are reviewed.
 
 ```yaml
 apiVersion: platform.example/v1alpha1
