@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 from provider_reconciliation import ProviderUsageReconciler, ReconciliationError
 from sqlite_budget import BudgetError, BudgetExceeded, SQLiteBudget
@@ -28,6 +29,25 @@ class ProviderUsageReconciliationTests(unittest.TestCase):
         self.reserve("request-1", 30)
         self.assertTrue(self.record("request-1", "evt-1", 24))
         self.assertFalse(self.record("request-1", "evt-1", 24))
+        self.assertEqual(
+            self.budget.reservation("tenant-a", "eval", "request-1")["status"],
+            "settled",
+        )
+        self.assertEqual(
+            self.budget.usage("tenant-a", "eval")["reserved_cost_micros"], 24
+        )
+
+    def test_concurrent_duplicate_delivery_settles_once(self):
+        self.reserve("request-1", 30)
+
+        def deliver(_):
+            return self.record("request-1", "evt-concurrent", 24)
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(deliver, range(8)))
+
+        self.assertEqual(results.count(True), 1)
+        self.assertEqual(results.count(False), 7)
         self.assertEqual(
             self.budget.reservation("tenant-a", "eval", "request-1")["status"],
             "settled",
