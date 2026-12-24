@@ -73,3 +73,12 @@ This reference uses SQLite `BEGIN IMMEDIATE`, WAL mode, parameterized SQL, forei
 ## Portable enterprise deployment architecture
 
 The [portable platform architecture](docs/portable-platform-architecture.md) defines the proposed Kubernetes, cloud/hybrid, model-adapter, enterprise evaluation-profile and GitHub Pages boundaries. It is an architecture baseline, not a deployed service or implemented adapter. The current budget is a single-host SQLite reference and the current evaluation loop is scripted; distributed budgets, live-model evaluation and production deployment require separate implementation and validation.
+
+
+## Provider usage reconciliation reference
+
+[Provider event adapter](provider_reconciliation.py) binds one authenticated provider usage event to one reservation settlement in the same SQLite transaction. Duplicate delivery of the identical event is a no-op; reuse of an event ID with a different payload, or a second event for the same reservation, is rejected. An over-cap event rolls back both the settlement and event record so an operator can reconcile capacity and retry safely.
+
+Run `python -m unittest -v test_provider_reconciliation` and `python -m unittest discover -v`. Seven focused tests cover idempotent delivery, changed-payload event-ID reuse, competing event identities, over-cap rollback/retry, tenant/released-reservation rejection, provider-scoped event identity and concurrent duplicate delivery (eight workers, exactly one settlement).
+
+The adapter performs no HTTP, webhook verification, identity derivation or currency conversion. The caller must authenticate provider events, derive tenant identity from trusted workload context and convert charges to the ledger's documented integer-micros scale. This is a single-host SQLite reference, not a distributed event processor or production provider integration. The adapter is included in the eight-target Bandit CI gate. No deployment or live-model evaluation is claimed. Rollback: remove the additive adapter, tests, SAST target and this section while preserving the existing reservation/settlement implementation.
